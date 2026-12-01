@@ -1,4 +1,3 @@
-
 (() => {
     'use strict';
 
@@ -385,6 +384,58 @@
         const input = context.createGain();
         const output = context.createGain();
 
+        // V6 Turbo Extreme Bass: EQ agressivo com atenuação prévia
+        // para reduzir o risco de clipping. O compressor/limitador
+        // controla picos, mas não garante ausência total de distorção.
+        if (selectedPreset === 'v6') {
+            const preGain = context.createGain();
+            preGain.gain.value = 0.32; // cerca de -9.9 dB antes do EQ
+
+            const bands = [
+                { frequency: 30, gain: 12, q: 0.75 },
+                { frequency: 45, gain: 16, q: 0.75 },
+                { frequency: 60, gain: 14, q: 0.80 },
+                { frequency: 80, gain: 11, q: 0.90 },
+                { frequency: 110, gain: 8, q: 0.85 },
+                { frequency: 150, gain: 4, q: 0.80 },
+                { frequency: 220, gain: 1, q: 0.90 },
+                { frequency: 350, gain: -2, q: 0.90 }
+            ];
+
+            let previous = preGain;
+
+            bands.forEach(band => {
+                const filter = context.createBiquadFilter();
+                filter.type = 'peaking';
+                filter.frequency.value = band.frequency;
+                filter.Q.value = band.q;
+                filter.gain.value = band.gain;
+                previous.connect(filter);
+                previous = filter;
+            });
+
+            const compressor = context.createDynamicsCompressor();
+            compressor.threshold.value = -16;
+            compressor.ratio.value = 4;
+            compressor.attack.value = 0.008;
+            compressor.release.value = 0.12;
+            compressor.knee.value = 8;
+
+            const limiter = context.createDynamicsCompressor();
+            limiter.threshold.value = -1.2;
+            limiter.ratio.value = 20;
+            limiter.attack.value = 0.003;
+            limiter.release.value = 0.08;
+            limiter.knee.value = 0;
+
+            input.connect(preGain);
+            previous.connect(compressor);
+            compressor.connect(limiter);
+            limiter.connect(output);
+
+            return { input, output };
+        }
+
         // V5: cadeia independente. Os ganhos do EQ seguem exatamente
         // os valores definidos para o preset Extreme Bass.
         if (selectedPreset === 'v5') {
@@ -682,4 +733,3 @@
     }
 
 })();
-                    
